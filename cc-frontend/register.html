@@ -1,9 +1,10 @@
 <!DOCTYPE html>
-<html lang="en" >
+<html lang="en">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>loginpage</title>
+    <title>Register - IET Connect</title>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css">
     <link rel="stylesheet" href="login.css">
 </head>
 <body>
@@ -16,34 +17,51 @@
       <h2>Register</h2>
 
     <form id="registerform">
-      <div class="input-box"  >
-        <input type="text" id="name" placeholder="Enter name" required> 
+      <div class="input-box">
+        <input type="text" id="name" placeholder="Enter full name" required autocomplete="name"> 
       </div>
-      <div class="input-box"  >
-        <input type="email" id="email" placeholder="Enter Email" required>
-      </div>
-
-      <div class="input-box" >
-        <input type="password" id="password" placeholder="Create Password" required>
-        <i class="fa-solid fa-eye" id="eye"></i>
+      <div class="input-box">
+        <input type="email" id="email" placeholder="Enter Email" required autocomplete="email">
       </div>
 
-      <div class="input-box" >
-        <input type="password" id="Confirmpassword" placeholder="Confirm Password" required>
-        <i class="fa-solid fa-eye" id="eye"></i>
+      <div class="input-box">
+        <input type="password" id="password" placeholder="Create Password" required autocomplete="new-password">
+        <i class="fa-solid fa-eye" id="eye1"></i>
       </div>
 
-      <button type="button" class="btn" id="registerbtn" >Register</button>
+      <div class="input-box">
+        <input type="password" id="Confirmpassword" placeholder="Confirm Password" required autocomplete="new-password">
+        <i class="fa-solid fa-eye" id="eye2"></i>
+      </div>
+
+      <button type="submit" class="btn" id="registerbtn">
+        <span class="btn-spinner" id="btnSpinner" style="display: none;"><i class="fa-solid fa-spinner fa-spin"></i></span>
+        <span id="btnText">Register</span>
+      </button>
+
+      <div id="registerStatus" class="login-status-box" style="display: none;" role="status" aria-live="polite">
+        <div class="status-header">
+          <span class="status-indicator-dot"></span>
+          <span class="status-main-text" id="statusMainText">Connecting to server...</span>
+        </div>
+        <div class="status-sub-text" id="statusSubText"></div>
+        <div class="status-progress-bar" id="statusBarContainer" style="display: none;">
+          <div class="status-progress-fill"></div>
+        </div>
+      </div>
 
       <div class="extra">
         Already have an account?
         <a href="loginpage.html">Login</a>
       </div>
-      <div style="margin-top: 25px; font-size: 11px; text-align: center; color: var(--muted); border-top: 1px solid #cbd5e1; padding-top: 12px; opacity: 0.85;">
-        © 2026 IET Connect. All rights reserved.
-      </div>
-      <script src="common.js"></script>
-      <script src="register.js"></script>
-  
+    </form>
+
+    <div style="margin-top: 25px; font-size: 11px; text-align: center; color: var(--muted, #64748b); border-top: 1px solid #cbd5e1; padding-top: 12px; opacity: 0.85;">
+      © 2026 IET Connect. All rights reserved.
+    </div>
+   </div>
+
+   <script src="common.js"></script>
+   <script src="register.js"></script>
 </body>
 </html>

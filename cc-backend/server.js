@@ -89,7 +89,11 @@ app.use(cors({
   origin: function (origin, callback) {
     if (!origin) return callback(null, true);
 
-    if (allowedOrigins.includes(origin)) {
+    if (
+      allowedOrigins.includes(origin) ||
+      origin.endsWith(".vercel.app") ||
+      /^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(origin)
+    ) {
       callback(null, true);
     } else {
       callback(new Error("Not allowed by CORS"));
@@ -102,6 +106,10 @@ app.use(express.urlencoded({ limit: "10mb", extended: true }));
 
 app.get("/", (req, res) => {
   res.send("Backend running 🚀");
+});
+
+app.get(["/health", "/api/health"], (req, res) => {
+  res.status(200).json({ status: "ok", time: new Date().toISOString() });
 }); 
 app.get("/api/items", async (req, res) => {
   try {
