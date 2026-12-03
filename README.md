@@ -1,52 +1,102 @@
-# IET Connect - Campus Communication & Marketplace Portal
+# IET Connect — Campus Communication & Marketplace Portal
 
-IET Connect is a modern, unified campus collaboration platform designed for students and student organizations. It features a marketplace (for renting and selling items), a lost-and-found system, real-time messaging, administrative verification controls, and campus announcements.
-
----
-
-## 🚀 Key Features
-
-* **Real-time Messaging**: Fully functional private messaging and conversations supported by Socket.io, including real-time unread count badges on the sidebar and message histories.
-* **Campus Marketplace**: List items to rent or sell, browse active listings, and contact sellers directly.
-* **Lost & Found System**: Report lost or found campus belongings with custom labels and status indicators.
-* **Announcements & Clubs**: Broadcast notices from approved clubs, manage student organization approvals, and view pending organization requests.
-* **Role Verification Cards**: Interactive Student and Club/Organization verification forms. Requests are reviewed and verified directly by the Global Admin.
-* **Global Admin Approvals**: Verification interface for site administrators to review, approve, or reject student registration and club verification requests.
+**IET Connect** is a full-stack campus collaboration and marketplace web application built for students and student organizations. It brings together a peer-to-peer marketplace (buy, sell, and rent academic gear), a lost-and-found tracker, real-time private messaging, club announcements, and student verification in one responsive portal.
 
 ---
 
-## 🛠️ Technology Stack
+## Key Features
 
-* **Frontend**: Vanilla HTML5, CSS3 (Custom Responsive Flexbox/Grid layouts), Vanilla JavaScript (ES6+), FontAwesome & Flaticon icons.
-* **Backend**: Node.js, Express, Socket.io (WebSockets).
-* **Database**: MongoDB (via Mongoose ODM).
+* **Authentication & Demo Access**: JWT-based registration, login, password reset flow, and a 1-click **IET Connect Demo** student account (`demo.student@ietdavv.edu.in`) for instant evaluation.
+* **Campus Marketplace**: List items for **Sell** or **Rent**, browse listings by category, search in real time from the top bar, and start a direct chat with the seller.
+* **Lost & Found System**: Report lost or found campus belongings with locations, descriptions, and images.
+* **Real-Time Messaging**: Private 1-on-1 chat powered by **Socket.io** with persistent conversation history, unread message tracking, and mobile back-navigation support.
+* **Club Announcements & Management**: View latest campus announcements, create club announcements (for approved club admins/global admins), and manage club approvals.
+* **My Posts Dashboard**: Manage all personal item listings and club announcements from a single responsive view.
+* **Profile, Verification & Settings**: Update profile details, submit college roll/enrollment numbers for student verification, change passwords, and send feedback.
+* **Responsive Design**: Adaptive layout with a fixed sidebar on desktop (`>= 769px`) and a bottom navigation bar on mobile (`<= 768px`).
 
 ---
 
-## 📁 Project Structure
+## Tech Stack
+
+* **Frontend**: React 18, Vite 6, React Router DOM 6, Socket.io Client, CSS3 (Responsive Grid & Flexbox), Lucide React, Font Awesome, Flaticon Uicons.
+* **Backend**: Node.js, Express 5, Socket.io, JSON Web Tokens (`jsonwebtoken`), `bcrypt`, `cors`, `dotenv`.
+* **Database**: MongoDB Atlas with Mongoose ODM.
+
+---
+
+## Project Structure
 
 ```text
 campus-connect/
-├── cc-backend/                 # Node.js Express server
-│   ├── config/                 # Database configurations
-│   ├── models/                 # Mongoose schemas (User, Message, Item, Announcement, etc.)
-│   ├── routes/                 # Express REST endpoint files
-│   ├── server.js               # Entry script & WebSocket handlers
-│   └── .env                    # Local environment secrets
-└── cc-frontend/                # Client-side static files
-    ├── home/                   # Dashboard & activity feed
-    ├── item/                   # Market post lists and upload forms
-    ├── message/                # Chat rooms & inbox views
-    ├── announcement/           # Bulletins, admin approvals & club listings
-    ├── setting/                # Edit profile, security, and verification forms
-    ├── dash.css                # Global UI layout and variables
-    ├── common.js               # Dynamic path routing & user session syncs
-    ├── loginpage.html          # Authentication entry
-    └── register.html           # Student registration page
+├── cc-backend/
+│   ├── config/
+│   │   └── db.js                 # MongoDB Atlas connection
+│   ├── models/
+│   │   ├── Announcement.js       # Club announcement schema
+│   │   ├── Feedback.js           # User feedback schema
+│   │   ├── Item.js               # Marketplace & Lost/Found schema
+│   │   ├── Review.js             # User rating/review schema
+│   │   ├── club.js               # Campus club schema
+│   │   ├── message.js            # Chat message schema
+│   │   └── user.js               # User, role & verification schema
+│   ├── package.json
+│   └── server.js                 # Express REST API & Socket.io server
+├── cc-frontend/
+│   ├── public/                   # Static images & logos
+│   ├── src/
+│   │   ├── api/                  # Fetch wrapper & endpoint definitions
+│   │   ├── components/           # Layout, ProtectedRoute, cards & modals
+│   │   ├── context/              # AuthContext (JWT, profile & Socket.io)
+│   │   ├── pages/                # Auth, Home, Items, MyPosts, Announcements, Clubs, Messages, Settings
+│   │   ├── styles/               # Modular & responsive stylesheets
+│   │   ├── App.jsx
+│   │   └── main.jsx
+│   ├── index.html
+│   ├── package.json
+│   └── vite.config.js
+└── package.json
 ```
 
-## 🚀 Live Demo
-🌐 Frontend: https://iet-connect-dun.vercel.app
-⚙️ Backend API: https://iet-connect-escl.onrender.com
+---
 
+## Local Setup & Running
 
+### 1. Prerequisites
+* Node.js (v18+ recommended)
+* MongoDB Atlas URI (or local MongoDB instance)
+
+### 2. Backend Setup
+Create `cc-backend/.env`:
+```env
+MONGO_URI=<your-mongodb-connection-string>
+PORT=5000
+JWT_SECRET=<your-jwt-secret>
+```
+
+Install dependencies and start the backend server from the root directory (`campus-connect`):
+```bash
+npm install
+npm run backend
+```
+The API and Socket.io server will start on `http://localhost:5000`.
+
+### 3. Frontend Setup
+Create `cc-frontend/.env` (optional, defaults to `http://localhost:5000`):
+```env
+VITE_API_URL=http://localhost:5000
+```
+
+Install frontend dependencies and start Vite:
+```bash
+cd cc-frontend
+npm install
+npm run dev
+```
+Open `http://localhost:5173` in your browser.
+
+---
+
+## Live Demo
+* **Frontend**: https://iet-connect-dun.vercel.app
+* **Backend API**: https://iet-connect-escl.onrender.com
