@@ -5,7 +5,11 @@
   "main": "cc-backend/server.js",
   "scripts": {
     "start": "node cc-backend/server.js",
-    "dev": "nodemon cc-backend/server.js"
+    "backend": "node cc-backend/server.js",
+    "dev:backend": "node --watch cc-backend/server.js",
+    "frontend": "npm run dev --prefix cc-frontend",
+    "build:frontend": "npm run build --prefix cc-frontend",
+    "dev": "node --watch cc-backend/server.js"
   },
   "dependencies": {
     "bcrypt": "^6.0.0",

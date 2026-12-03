@@ -20,7 +20,9 @@ const server = http.createServer(app);
 const allowedOrigins = [
   "https://iet-connect-dun.vercel.app",
   "http://127.0.0.1:5500",
-  "http://localhost:5500"
+  "http://localhost:5500",
+  "http://localhost:5173",
+  "http://127.0.0.1:5173"
 ];
 
 const io = new Server(server, {
@@ -175,60 +177,103 @@ app.delete("/api/items/:id", async (req, res) => {
 app.post("/register", async (req, res) => {
   try {
     const { name, email, password } = req.body;
+    const cleanName = typeof name === "string" ? name.trim() : "";
+    const cleanEmail = typeof email === "string" ? email.trim().toLowerCase() : "";
 
-    console.log(req.body);
-    if (!email) {
+    if (!cleanName || !cleanEmail || !password) {
       return res.status(400).json({
         success: false,
-        message: "Registration restricted: Email must contain 'ietdavv'."
+        message: "Name, email, and password are required."
       });
     }
-    const existingUser = await User.findOne({ email });
 
-if (existingUser) {
-  return res.status(400).json({
-    success: false,
-    message: "User already exists",
-  });
-}
-const hashedPassword = await bcrypt.hash(password, 10);
+    if (password.length < 6) {
+      return res.status(400).json({
+        success: false,
+        message: "Password must be at least 6 characters long."
+      });
+    }
+
+    const escapedEmail = cleanEmail.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+    const existingUser = await User.findOne({
+      email: { $regex: new RegExp(`^${escapedEmail}$`, "i") }
+    });
+
+    if (existingUser) {
+      return res.status(400).json({
+        success: false,
+        message: "An account with this email already exists."
+      });
+    }
+
+    const hashedPassword = await bcrypt.hash(password, 10);
     const user = await User.create({
-  name,
-  email,
-  password: hashedPassword,
-});
-res.status(201).json({
-  success: true,
-  message: "User registered successfully"
-});
+      name: cleanName,
+      email: cleanEmail,
+      password: hashedPassword
+    });
 
+    const token = jwt.sign(
+      { _id: user._id, name: user.name, email: user.email, role: user.role },
+      process.env.JWT_SECRET || "cc_jwt_secret_key_2026",
+      { expiresIn: "7d" }
+    );
+
+    res.status(201).json({
+      success: true,
+      message: "User registered successfully",
+      token,
+      user: {
+        _id: user._id,
+        name: user.name,
+        email: user.email,
+        role: user.role,
+        bio: user.bio,
+        branch: user.branch,
+        phone_no: user.phone_no,
+        isVerified: user.isVerified,
+        verificationStatus: user.verificationStatus,
+        rollNumber: user.rollNumber
+      }
+    });
   } catch (error) {
-  console.log("REGISTER ERROR:");
-  console.log(error);
-
-  res.status(400).json({
-    success: false,
-    message: error.message,
-  });
-}
+    console.log("REGISTER ERROR:", error);
+    res.status(400).json({
+      success: false,
+      message: error.message
+    });
+  }
 });
 
 app.post("/login", async (req, res) => {
-  try{
+  try {
     const { email, password } = req.body;
-    const user = await User.findOne({ email });
-    if (!user){
-      return res.status(400).json({
-          "success": false,
-          "message": "User not found"
-      })
-    }
-const isMatch = await bcrypt.compare(password, user.password);
+    const cleanEmail = typeof email === "string" ? email.trim().toLowerCase() : "";
 
+    if (!cleanEmail || !password) {
+      return res.status(400).json({
+        success: false,
+        message: "Email and password are required."
+      });
+    }
+
+    const escapedEmail = cleanEmail.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+    const user = await User.findOne({
+      email: { $regex: new RegExp(`^${escapedEmail}$`, "i") }
+    });
+
+    if (!user) {
+      return res.status(400).json({
+        success: false,
+        message: "No account found with this email."
+      });
+    }
+
+    const isMatch = await bcrypt.compare(password, user.password);
     if (!isMatch) {
       return res.status(400).json({
         success: false,
-        message: "Invalid password"
+        message: "Invalid password."
       });
     }
 
@@ -238,22 +283,80 @@ const isMatch = await bcrypt.compare(password, user.password);
       { expiresIn: "7d" }
     );
 
-   res.status(200).json({
-  success: true,
-  message: "Login successful",
-  token,
-  user: {
-  _id: user._id,
-  name: user.name,
-  email: user.email,
-  role: user.role
-}
+    res.status(200).json({
+      success: true,
+      message: "Login successful",
+      token,
+      user: {
+        _id: user._id,
+        name: user.name,
+        email: user.email,
+        role: user.role,
+        bio: user.bio,
+        branch: user.branch,
+        phone_no: user.phone_no,
+        isVerified: user.isVerified,
+        verificationStatus: user.verificationStatus,
+        rollNumber: user.rollNumber
+      }
+    });
+  } catch (error) {
+    res.status(500).json({
+      success: false,
+      message: error.message
+    });
+  }
 });
-  } catch(error){
-     res.status(500).json({
-    success: false,
-    message: error.message,
-  });
+
+app.post(["/demo-login", "/api/demo-login"], async (req, res) => {
+  try {
+    const demoEmail = "demo.student@ietdavv.edu.in";
+    let demoUser = await User.findOne({ email: demoEmail });
+
+    if (!demoUser) {
+      const hashedPassword = await bcrypt.hash("ietconnect_demo_2026", 10);
+      demoUser = await User.create({
+        name: "(IET Demo)",
+        email: demoEmail,
+        password: hashedPassword,
+        branch: "Computer Engineering",
+        bio: "IET DAVV demo student exploring the campus marketplace, lost & found, and clubs.",
+        phone_no: "+91 9876543210",
+        role: "user",
+        isVerified: true,
+        verificationStatus: "verified",
+        rollNumber: "24C0001"
+      });
+    }
+
+    const token = jwt.sign(
+      { _id: demoUser._id, name: demoUser.name, email: demoUser.email, role: demoUser.role },
+      process.env.JWT_SECRET || "cc_jwt_secret_key_2026",
+      { expiresIn: "7d" }
+    );
+
+    res.status(200).json({
+      success: true,
+      message: "IET Connect demo login successful",
+      token,
+      user: {
+        _id: demoUser._id,
+        name: demoUser.name,
+        email: demoUser.email,
+        role: demoUser.role,
+        bio: demoUser.bio,
+        branch: demoUser.branch,
+        phone_no: demoUser.phone_no,
+        isVerified: demoUser.isVerified,
+        verificationStatus: demoUser.verificationStatus,
+        rollNumber: demoUser.rollNumber
+      }
+    });
+  } catch (error) {
+    res.status(500).json({
+      success: false,
+      message: error.message
+    });
   }
 });
 app.get("/api/profile/:id", async (req, res) => {
@@ -281,17 +384,17 @@ app.get("/api/users", async (req, res) => {
 });
 app.put("/api/profile/:id", async (req, res) => {
   try {
-    const { bio, branch, phone_no } = req.body;
+    const { name, bio, branch, phone_no } = req.body;
+    const updateFields = { bio, branch, phone_no };
+    if (typeof name === "string" && name.trim()) {
+      updateFields.name = name.trim();
+    }
 
     const user = await User.findByIdAndUpdate(
       req.params.id,
-      {
-        bio,
-        branch,
-        phone_no
-      },
+      updateFields,
       { new: true }
-    );
+    ).select("-password");
     if (!user) {
   return res.status(404).json({
     message: "User not found"
@@ -872,7 +975,7 @@ app.put("/api/profile/:id/change-password", requireAuth, async (req, res) => {
 app.post("/api/profile/:id/verification", requireAuth, async (req, res) => {
   try {
     const { id } = req.params;
-    const { rollNumber } = req.body;
+    const rollNumber = (req.body.rollNumber || req.body.studentIdNumber || "").trim();
 
     if (req.user._id !== id) {
       return res.status(403).json({ error: "Access denied. Unauthorized request." });

@@ -1,0 +1,205 @@
+@import "./dash.css";
+
+/* Reset link decoration & basic styles */
+*, *::before, *::after {
+  box-sizing: border-box;
+}
+
+html, body {
+  margin: 0;
+  padding: 0;
+  width: 100%;
+  min-height: 100%;
+  overflow-x: hidden;
+  font-family: 'Nunito', sans-serif;
+  background: #f8fafc;
+  color: #1e293b;
+  -webkit-font-smoothing: antialiased;
+}
+
+a {
+  text-decoration: none;
+}
+
+/* =========================================
+   DESKTOP LAYOUT (min-width: 769px)
+   ========================================= */
+@media (min-width: 769px) {
+  .sidebar {
+    width: var(--sidebar-w);
+    height: 100vh;
+    position: fixed;
+    top: 0;
+    left: 0;
+    display: flex;
+    flex-direction: column;
+    z-index: 1000;
+  }
+
+  .sidebar .nav-links {
+    position: static;
+    display: flex;
+    flex-direction: column;
+    width: 100%;
+    height: auto;
+    box-shadow: none;
+    margin: 0;
+    background: transparent;
+  }
+
+  .sidebar .nav-link {
+    display: flex;
+    flex-direction: row;
+    align-items: center;
+    font-size: 16px;
+    gap: 12px;
+    padding: 10px 14px;
+    margin: 6px 10px;
+    border-radius: var(--radius-md);
+    color: var(--nvc);
+    transition: background 0.2s, color 0.2s;
+  }
+
+  .sidebar .nav-link.active {
+    background: rgba(255, 255, 255, 0.25);
+    color: #ffffff;
+    font-weight: 800;
+  }
+
+  .sidebar .nav-link:hover {
+    background: rgba(255, 255, 255, 0.18);
+    color: #ffffff;
+  }
+
+  .topbar {
+    margin-left: calc(var(--sidebar-w) + 16px);
+    margin-top: 12px;
+    margin-right: 16px;
+    border-radius: var(--radius-lg);
+  }
+
+  /* Offset main content containers to the right of fixed vertical sidebar */
+  main.main,
+  .items-page-wrapper,
+  .myposts-page-wrapper,
+  .settings-page-wrapper,
+  .itemform-page-wrapper,
+  .announcement-form-page-wrapper,
+  .main-wrapper {
+    margin-left: var(--sidebar-w);
+    width: calc(100% - var(--sidebar-w));
+    box-sizing: border-box;
+  }
+}
+
+/* =========================================
+   MOBILE & TABLET LAYOUT (max-width: 768px)
+   ========================================= */
+@media (max-width: 768px) {
+  /* Bottom Navigation Bar */
+  .sidebar {
+    position: fixed !important;
+    bottom: 0 !important;
+    top: auto !important;
+    left: 0 !important;
+    right: 0 !important;
+    width: 100% !important;
+    height: 65px !important;
+    display: flex !important;
+    flex-direction: row !important;
+    align-items: center !important;
+    justify-content: space-around !important;
+    background: var(--background) !important;
+    box-shadow: 0 -4px 16px rgba(0, 0, 0, 0.12) !important;
+    border-top: none !important;
+    z-index: 1000 !important;
+    padding: 0 4px !important;
+  }
+
+  .sidebar > img,
+  .sidebar .sidebar-footer {
+    display: none !important;
+  }
+
+  .sidebar .nav-links {
+    position: static !important;
+    display: flex !important;
+    flex-direction: row !important;
+    justify-content: space-around !important;
+    align-items: center !important;
+    width: 100% !important;
+    height: 100% !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    background: transparent !important;
+    box-shadow: none !important;
+  }
+
+  .sidebar .nav-link {
+    display: flex !important;
+    flex-direction: column !important;
+    align-items: center !important;
+    justify-content: center !important;
+    padding: 6px 4px !important;
+    margin: 0 !important;
+    gap: 3px !important;
+    color: rgba(255, 255, 255, 0.85) !important;
+    font-size: 11px !important;
+    text-decoration: none !important;
+    border-radius: 8px !important;
+    flex: 1 !important;
+    max-width: 20% !important;
+    background: transparent !important;
+  }
+
+  .sidebar .nav-link i {
+    font-size: 20px !important;
+    line-height: 1 !important;
+  }
+
+  .sidebar .nav-link span {
+    font-size: 11px !important;
+    font-weight: 600 !important;
+    white-space: nowrap !important;
+    overflow: hidden !important;
+    text-overflow: ellipsis !important;
+    max-width: 100% !important;
+    display: block !important;
+  }
+
+  .sidebar .nav-link.active {
+    background: rgba(255, 255, 255, 0.25) !important;
+    color: #ffffff !important;
+    font-weight: 800 !important;
+  }
+
+  /* Sticky Topbar on Mobile */
+  .topbar {
+    margin: 0 !important;
+    width: 100% !important;
+    border-radius: 0 !important;
+    border-left: none !important;
+    border-right: none !important;
+    border-top: none !important;
+    position: sticky !important;
+    top: 0 !important;
+    padding: 10px 14px !important;
+    z-index: 999 !important;
+    box-sizing: border-box !important;
+  }
+
+  /* Reset margin on all content containers on mobile & add clearance above bottom bar */
+  main.main,
+  .items-page-wrapper,
+  .myposts-page-wrapper,
+  .settings-page-wrapper,
+  .itemform-page-wrapper,
+  .announcement-form-page-wrapper,
+  .main-wrapper {
+    margin-left: 0 !important;
+    width: 100% !important;
+    max-width: 100% !important;
+    box-sizing: border-box !important;
+    padding-bottom: 95px !important;
+  }
+}

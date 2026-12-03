@@ -1,0 +1,11 @@
+{
+  "name": "cc-backend",
+  "version": "1.0.0",
+  "description": "Campus Connect Backend API",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js",
+    "dev": "node --watch server.js",
+    "backend": "node server.js"
+  }
+}
