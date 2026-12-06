@@ -143,6 +143,8 @@ export const messagesApi = {
 export const profileApi = {
   getProfile: (id) => fetchApi(`/api/profile/${id}`),
 
+  getAllUsers: () => fetchApi("/api/users"),
+
   updateProfile: (id, data) =>
     fetchApi(`/api/profile/${id}`, {
       method: "PUT",

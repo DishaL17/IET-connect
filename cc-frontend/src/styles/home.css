@@ -361,12 +361,12 @@ body{
   position: relative; overflow: hidden;
   background: var(--white);
 }
-.qcard:hover { transform: translateY(-4px); box-shadow: var(--shadow-lg); }
+.qcard:hover { box-shadow: var(--shadow-lg); }
 
-#qc-lost:hover  { border-color: var(--lost);  }
-#qc-found:hover { border-color: var(--found); }
-#qc-sell:hover  { border-color: var(--sell);  }
-#qc-rent:hover  { border-color: var(--rent);  }
+#qc-lost:hover  { border-color: var(--lost); transform: translateX(); }
+#qc-found:hover { border-color: var(--found);  transform: translateY(-4px);}
+#qc-sell:hover  { border-color: var(--sell);  transform: translateY(-4px); }
+#qc-rent:hover  { border-color: var(--rent);  transform: translateY(-4px); }
 
 #qc-lost::before  { content:''; position:absolute; top:0; left:0; right:0; height:4px; background:var(--lost);  border-radius:var(--radius-xl) var(--radius-xl) 0 0; }
 #qc-found::before { content:''; position:absolute; top:0; left:0; right:0; height:4px; background:var(--found); border-radius:var(--radius-xl) var(--radius-xl) 0 0; }
@@ -766,11 +766,6 @@ body{
 }
 
 
-/* =========================================
-   HOME PAGE - FIXED RESPONSIVE STYLES
-========================================= */
-
-/* Main Layout */
 
 .main {
     margin-left: var(--sidebar-w, 270px);
@@ -781,7 +776,7 @@ body{
     overflow-x: hidden;
 }
 
-/* Hero Section */
+
 
 .hero {
     display: flex;
@@ -909,9 +904,6 @@ body{
     transform: translateX(3px);
 }
 
-/* =========================================
-   ANNOUNCEMENT DETAIL MODAL
-========================================= */
 
 .modal {
     position: fixed;
@@ -1035,9 +1027,7 @@ body{
     }
 }
 
-/* =========================================
-   TABLET RESPONSIVENESS
-========================================= */
+
 
 @media (max-width: 1024px) {
 

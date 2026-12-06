@@ -178,7 +178,15 @@ export default function Home() {
               {recentItems.length === 0 ? (
                 <li style={{ color: "#64748b", fontSize: "13px" }}>No recent activity yet.</li>
               ) : (
-                recentItems.map((item) => (
+               recentItems
+  .filter((item) => {
+    const itemDate = new Date(item.createdAt);
+    const thirtyDaysAgo = new Date();
+    thirtyDaysAgo.setDate(thirtyDaysAgo.getDate() - 30);
+
+    return itemDate >= thirtyDaysAgo && itemDate <= new Date();
+  })
+  .map((item) => (
                   <li
                     key={item._id}
                     onClick={() => {

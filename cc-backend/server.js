@@ -25,10 +25,23 @@ const allowedOrigins = [
   "http://127.0.0.1:5173"
 ];
 
+function corsOriginCheck(origin, callback) {
+  if (!origin) return callback(null, true);
+  if (
+    allowedOrigins.includes(origin) ||
+    origin.endsWith(".vercel.app") ||
+    /^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(origin)
+  ) {
+    callback(null, true);
+  } else {
+    callback(new Error("Not allowed by CORS"));
+  }
+}
+
 const io = new Server(server, {
   cors: {
-    origin: allowedOrigins,
-    methods: ["GET", "POST"],
+    origin: corsOriginCheck,
+    methods: ["GET", "POST", "PUT", "DELETE"],
     credentials: true
   }
 });
@@ -36,23 +49,104 @@ const io = new Server(server, {
 console.log(process.env.MONGO_URI);
 connectDB();
 
-const activeUsers = new Map(); 
+// Maps userId (string) -> Set of active socket IDs
+const activeUsers = new Map();
+
+function getOnlineUserIds() {
+  return Array.from(activeUsers.keys());
+}
+
+function removeSocketFromUser(socket, uid) {
+  if (!uid) return;
+  socket.leave(uid);
+  if (activeUsers.has(uid)) {
+    const sockets = activeUsers.get(uid);
+    sockets.delete(socket.id);
+    if (sockets.size === 0) {
+      activeUsers.delete(uid);
+      io.emit("onlineUsers", getOnlineUserIds());
+    }
+  }
+}
+
+io.use((socket, next) => {
+  const token = socket.handshake?.auth?.token;
+  if (token) {
+    try {
+      const decoded = jwt.verify(
+        token,
+        process.env.JWT_SECRET || "cc_jwt_secret_key_2026"
+      );
+      socket.authenticatedUserId = String(decoded._id);
+    } catch (err) {
+      return next(new Error("Invalid socket authentication token"));
+    }
+  }
+  next();
+});
 
 io.on("connection", (socket) => {
   console.log(`User connected: ${socket.id}`);
 
+  if (socket.authenticatedUserId) {
+    const uid = socket.authenticatedUserId;
+    socket.userId = uid;
+    socket.join(uid);
+    if (!activeUsers.has(uid)) {
+      activeUsers.set(uid, new Set());
+    }
+    activeUsers.get(uid).add(socket.id);
+    io.emit("onlineUsers", getOnlineUserIds());
+  }
+
   socket.on("register", (userId) => {
-    if (userId) {
-      activeUsers.set(userId, socket.id);
-      console.log(`User registered: userId ${userId} maps to socket ${socket.id}`);
+    const uid = socket.authenticatedUserId || (userId ? String(userId) : "");
+    if (!uid) return;
+
+    if (socket.userId && socket.userId !== uid) {
+      removeSocketFromUser(socket, socket.userId);
+    }
+
+    socket.userId = uid;
+    socket.join(uid);
+
+    if (!activeUsers.has(uid)) {
+      activeUsers.set(uid, new Set());
+    }
+    activeUsers.get(uid).add(socket.id);
+    console.log(`User registered: userId ${uid} (sockets: ${activeUsers.get(uid).size})`);
+
+    io.emit("onlineUsers", getOnlineUserIds());
+  });
+
+  socket.on("unregister", () => {
+    if (socket.userId) {
+      removeSocketFromUser(socket, socket.userId);
+      socket.userId = null;
     }
   });
 
+  socket.on("getOnlineUsers", () => {
+    socket.emit("onlineUsers", getOnlineUserIds());
+  });
 
-  socket.on("sendMessage", async (data) => {
+  socket.on("sendMessage", async (data, ack) => {
     try {
-      const { senderId, receiverId, text } = data;
-      if (!senderId || !receiverId || !text) return;
+      const senderId = socket.authenticatedUserId || socket.userId || (data?.senderId ? String(data.senderId) : "");
+      const receiverId = data?.receiverId ? String(data.receiverId) : "";
+      const text = typeof (data?.text ?? data?.message) === "string"
+        ? (data.text ?? data.message).trim()
+        : "";
+
+      if (!senderId || !receiverId || !text) {
+        if (typeof ack === "function") ack({ ok: false, error: "senderId, receiverId, and text are required." });
+        return;
+      }
+
+      if (senderId === receiverId) {
+        if (typeof ack === "function") ack({ ok: false, error: "Cannot send messages to yourself." });
+        return;
+      }
 
       const savedMessage = await Message.create({
         senderId,
@@ -60,47 +154,28 @@ io.on("connection", (socket) => {
         text
       });
 
-    
-      socket.emit("messageSent", savedMessage);
+      io.to(senderId).emit("messageSent", savedMessage);
+      io.to(receiverId).emit("receiveMessage", savedMessage);
 
-      const recipientSocketId = activeUsers.get(receiverId);
-      if (recipientSocketId) {
-        io.to(recipientSocketId).emit("receiveMessage", savedMessage);
-      }
+      if (typeof ack === "function") ack({ ok: true, data: savedMessage });
     } catch (error) {
       console.error("Error handling sendMessage:", error.message);
       socket.emit("sendError", { error: error.message });
+      if (typeof ack === "function") ack({ ok: false, error: error.message });
     }
   });
 
-
   socket.on("disconnect", () => {
     console.log(`User disconnected: ${socket.id}`);
-    for (const [userId, socketId] of activeUsers.entries()) {
-      if (socketId === socket.id) {
-        activeUsers.delete(userId);
-        console.log(`Cleaned up registration for userId ${userId}`);
-        break;
-      }
+    if (socket.userId) {
+      removeSocketFromUser(socket, socket.userId);
+      console.log(`Cleaned up socket ${socket.id} for userId ${socket.userId}`);
     }
   });
 });
 
-
 app.use(cors({
-  origin: function (origin, callback) {
-    if (!origin) return callback(null, true);
-
-    if (
-      allowedOrigins.includes(origin) ||
-      origin.endsWith(".vercel.app") ||
-      /^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(origin)
-    ) {
-      callback(null, true);
-    } else {
-      callback(new Error("Not allowed by CORS"));
-    }
-  },
+  origin: corsOriginCheck,
   credentials: true
 }));
 app.use(express.json({ limit: "10mb" }));
@@ -734,22 +809,32 @@ app.delete("/api/announcements/:id", requireAuth, async (req, res) => {
   }
 });
 
-app.post("/api/messages", async (req, res) => {
+app.post("/api/messages", requireAuth, async (req, res) => {
   try {
-    const message = await Message.create({
-      senderId: req.body.senderId,
-      receiverId: req.body.receiverId,
-      text: req.body.text
-    });
+    const senderId = String(req.user._id);
+    const receiverId = req.body.receiverId ? String(req.body.receiverId) : "";
+    const text = typeof (req.body.text ?? req.body.message) === "string"
+      ? (req.body.text ?? req.body.message).trim()
+      : "";
 
-   
-    const recipientSocketId = activeUsers.get(req.body.receiverId);
-    if (recipientSocketId) {
-      io.to(recipientSocketId).emit("receiveMessage", message);
+    if (!senderId || !receiverId || !text) {
+      return res.status(400).json({ error: "senderId, receiverId, and text are required." });
     }
 
-    res.status(201).json(message);
+    if (senderId === receiverId) {
+      return res.status(400).json({ error: "Cannot send messages to yourself." });
+    }
 
+    const message = await Message.create({
+      senderId,
+      receiverId,
+      text
+    });
+
+    io.to(receiverId).emit("receiveMessage", message);
+    io.to(senderId).emit("messageSent", message);
+
+    res.status(201).json(message);
   } catch (error) {
     res.status(400).json({
       error: error.message
@@ -758,11 +843,13 @@ app.post("/api/messages", async (req, res) => {
 });
 
 
-app.get("/api/messages/conversations/:userId", async (req, res) => {
+app.get("/api/messages/conversations/:userId", requireAuth, async (req, res) => {
   try {
     const { userId } = req.params;
-    
-   
+    if (String(req.user._id) !== String(userId)) {
+      return res.status(403).json({ error: "Access denied. You can only view your own conversations." });
+    }
+
     const messages = await Message.find({
       $or: [{ senderId: userId }, { receiverId: userId }]
     }).sort({ createdAt: -1 });
@@ -770,7 +857,10 @@ app.get("/api/messages/conversations/:userId", async (req, res) => {
     const conversationMap = new Map();
     for (const msg of messages) {
       if (!msg.senderId || !msg.receiverId) continue;
-      const otherId = msg.senderId.toString() === userId ? msg.receiverId.toString() : msg.senderId.toString();
+      const sId = msg.senderId.toString();
+      const rId = msg.receiverId.toString();
+      if (sId === rId) continue;
+      const otherId = sId === userId ? rId : sId;
       if (!conversationMap.has(otherId)) {
         conversationMap.set(otherId, msg);
       }
@@ -804,18 +894,17 @@ app.get("/api/messages/conversations/:userId", async (req, res) => {
   }
 });
 
-app.get("/api/messages/unread-count/:userId", async (req, res) => {
+app.get("/api/messages/unread-count/:userId", requireAuth, async (req, res) => {
   try {
     const { userId } = req.params;
-
-    console.log("Unread count request:", userId);
+    if (String(req.user._id) !== String(userId)) {
+      return res.status(403).json({ error: "Access denied." });
+    }
 
     const count = await Message.countDocuments({
       receiverId: userId,
       isRead: { $ne: true }
     });
-
-    console.log("Count:", count);
 
     res.json({ count });
 
@@ -828,9 +917,14 @@ app.get("/api/messages/unread-count/:userId", async (req, res) => {
   }
 });
 
-app.get("/api/messages/:userId1/:userId2", async (req, res) => {
+app.get("/api/messages/:userId1/:userId2", requireAuth, async (req, res) => {
   try {
     const { userId1, userId2 } = req.params;
+    const authId = String(req.user._id);
+    if (authId !== String(userId1) && authId !== String(userId2)) {
+      return res.status(403).json({ error: "Access denied. You can only view your own chat messages." });
+    }
+
     const messages = await Message.find({
       $or: [
         { senderId: userId1, receiverId: userId2 },
@@ -843,18 +937,20 @@ app.get("/api/messages/:userId1/:userId2", async (req, res) => {
   }
 });
 
-app.put("/api/messages/read/:senderId/:receiverId", async (req, res) => {
+app.put("/api/messages/read/:senderId/:receiverId", requireAuth, async (req, res) => {
   try {
     const { senderId, receiverId } = req.params;
+    if (String(req.user._id) !== String(receiverId)) {
+      return res.status(403).json({ error: "Access denied." });
+    }
+
     await Message.updateMany(
       { senderId: senderId, receiverId: receiverId, isRead: { $ne: true } },
       { $set: { isRead: true } }
     );
-    
-    const recipientSocketId = activeUsers.get(receiverId);
-    if (recipientSocketId) {
-      io.to(recipientSocketId).emit("messagesRead", { senderId });
-    }
+
+    io.to(String(receiverId)).emit("messagesRead", { senderId, receiverId });
+    io.to(String(senderId)).emit("messagesRead", { senderId, receiverId });
 
     res.json({ success: true, message: "Messages marked as read" });
   } catch (error) {

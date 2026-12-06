@@ -5,7 +5,7 @@ import { itemsApi } from "../api/endpoints";
 import "../styles/dash.css";
 
 export default function Layout() {
-  const { user } = useAuth();
+  const { user, unreadCount } = useAuth();
   const navigate = useNavigate();
   const [searchQuery, setSearchQuery] = useState("");
   const [searchResults, setSearchResults] = useState([]);
@@ -80,6 +80,7 @@ export default function Layout() {
           </NavLink>
           <NavLink to="/message" className={({ isActive }) => `nav-link ${isActive ? "active" : ""}`}>
             <i className="fi fi-rr-comment-dots"></i> <span>Messages</span>
+            {unreadCount > 0 && <span className="nav-badge">{unreadCount}</span>}
           </NavLink>
           <NavLink to="/setting" className={({ isActive }) => `nav-link ${isActive ? "active" : ""}`}>
             <i className="fi fi-rr-settings"></i> <span>Settings</span>

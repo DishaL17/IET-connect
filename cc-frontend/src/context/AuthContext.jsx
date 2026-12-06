@@ -37,16 +37,27 @@ function clearLegacyCrossAppSession() {
   }
 }
 
+// Read tab-local sessionStorage first; if empty (brand new tab), bootstrap from localStorage
+function readSessionItem(key) {
+  const tabVal = sessionStorage.getItem(key);
+  if (tabVal !== null) return tabVal;
+  const globalVal = localStorage.getItem(key);
+  if (globalVal !== null) {
+    sessionStorage.setItem(key, globalVal);
+  }
+  return globalVal;
+}
+
 export function AuthProvider({ children }) {
   const [token, setToken] = useState(() => {
     clearLegacyCrossAppSession();
-    return localStorage.getItem(STORAGE_KEYS.TOKEN);
+    return readSessionItem(STORAGE_KEYS.TOKEN);
   });
 
   const [user, setUser] = useState(() => {
     clearLegacyCrossAppSession();
     try {
-      const saved = localStorage.getItem(STORAGE_KEYS.USER);
+      const saved = readSessionItem(STORAGE_KEYS.USER);
       if (!saved) return null;
       const parsed = JSON.parse(saved);
       if (!parsed || !parsed._id) return null;
@@ -57,9 +68,11 @@ export function AuthProvider({ children }) {
   });
 
   const [unreadCount, setUnreadCount] = useState(0);
+  const [onlineUsers, setOnlineUsers] = useState([]);
+  const [socketConnected, setSocketConnected] = useState(false);
   const [activeChatTarget, setActiveChatTarget] = useState(() => {
-    const id = localStorage.getItem(STORAGE_KEYS.CHAT_USER_ID);
-    const name = localStorage.getItem(STORAGE_KEYS.CHAT_USERNAME);
+    const id = sessionStorage.getItem(STORAGE_KEYS.CHAT_USER_ID);
+    const name = sessionStorage.getItem(STORAGE_KEYS.CHAT_USERNAME);
     return id ? { id, name: name || "User" } : null;
   });
 
@@ -67,9 +80,18 @@ export function AuthProvider({ children }) {
     setToken(null);
     setUser(null);
     setUnreadCount(0);
-    Object.values(STORAGE_KEYS).forEach((k) => localStorage.removeItem(k));
+    setOnlineUsers([]);
+    setSocketConnected(false);
+    setActiveChatTarget(null);
+    Object.values(STORAGE_KEYS).forEach((k) => {
+      sessionStorage.removeItem(k);
+      localStorage.removeItem(k);
+    });
     const socket = getSocket();
-    if (socket.connected) socket.disconnect();
+    if (socket.connected) {
+      socket.emit("unregister");
+      socket.disconnect();
+    }
   }, []);
 
   const fetchUnreadCount = useCallback(async (userId) => {
@@ -87,8 +109,13 @@ export function AuthProvider({ children }) {
     try {
       const profile = await profileApi.getProfile(user._id);
       setUser((prev) => {
+        if (!prev || String(prev._id) !== String(profile._id)) return prev;
         const updated = { ...prev, ...profile };
-        localStorage.setItem(STORAGE_KEYS.USER, JSON.stringify(updated));
+        const serialized = JSON.stringify(updated);
+        sessionStorage.setItem(STORAGE_KEYS.USER, serialized);
+        sessionStorage.setItem(STORAGE_KEYS.USERNAME, updated.name || "");
+        sessionStorage.setItem(STORAGE_KEYS.ROLE, updated.role || "user");
+        localStorage.setItem(STORAGE_KEYS.USER, serialized);
         localStorage.setItem(STORAGE_KEYS.USERNAME, updated.name || "");
         localStorage.setItem(STORAGE_KEYS.ROLE, updated.role || "user");
         return updated;
@@ -110,19 +137,25 @@ export function AuthProvider({ children }) {
   }, [token, user?._id, refreshProfile]);
 
   useEffect(() => {
+    const socket = getSocket();
+
     if (!token || !user?._id) {
-      const socket = getSocket();
-      if (socket.connected) socket.disconnect();
+      if (socket.connected) {
+        socket.emit("unregister");
+        socket.disconnect();
+      }
+      setSocketConnected(false);
       return;
     }
 
-    const socket = getSocket();
-    if (!socket.connected) {
-      socket.connect();
-    }
-
-    const onConnect = () => {
+    const registerSocket = () => {
+      setSocketConnected(true);
       socket.emit("register", user._id);
+      socket.emit("getOnlineUsers");
+    };
+
+    const onDisconnect = () => {
+      setSocketConnected(false);
     };
 
     const onReceiveMessage = () => {
@@ -133,46 +166,69 @@ export function AuthProvider({ children }) {
       fetchUnreadCount(user._id);
     };
 
-    socket.on("connect", onConnect);
+    const onOnlineUsers = (usersList) => {
+      if (Array.isArray(usersList)) {
+        setOnlineUsers(usersList.map(String));
+      }
+    };
+
+    socket.on("connect", registerSocket);
+    socket.on("disconnect", onDisconnect);
     socket.on("receiveMessage", onReceiveMessage);
     socket.on("messagesRead", onMessagesRead);
+    socket.on("onlineUsers", onOnlineUsers);
 
+    // Ensure fresh authenticated socket connection for this user
     if (socket.connected) {
-      socket.emit("register", user._id);
+      socket.disconnect();
     }
+    socket.connect();
 
     fetchUnreadCount(user._id);
     const interval = setInterval(() => fetchUnreadCount(user._id), 30000);
 
     return () => {
-      socket.off("connect", onConnect);
+      socket.off("connect", registerSocket);
+      socket.off("disconnect", onDisconnect);
       socket.off("receiveMessage", onReceiveMessage);
       socket.off("messagesRead", onMessagesRead);
+      socket.off("onlineUsers", onOnlineUsers);
       clearInterval(interval);
     };
   }, [token, user?._id, fetchUnreadCount]);
 
   const login = (newToken, userData) => {
-    setToken(newToken);
-    setUser(userData);
+    const serialized = JSON.stringify(userData);
+    sessionStorage.setItem(STORAGE_KEYS.TOKEN, newToken);
+    sessionStorage.setItem(STORAGE_KEYS.USER, serialized);
+    sessionStorage.setItem(STORAGE_KEYS.USER_ID, userData._id);
+    sessionStorage.setItem(STORAGE_KEYS.USERNAME, userData.name || "");
+    sessionStorage.setItem(STORAGE_KEYS.ROLE, userData.role || "user");
+    sessionStorage.removeItem(STORAGE_KEYS.CHAT_USER_ID);
+    sessionStorage.removeItem(STORAGE_KEYS.CHAT_USERNAME);
+
     localStorage.setItem(STORAGE_KEYS.TOKEN, newToken);
-    localStorage.setItem(STORAGE_KEYS.USER, JSON.stringify(userData));
+    localStorage.setItem(STORAGE_KEYS.USER, serialized);
     localStorage.setItem(STORAGE_KEYS.USER_ID, userData._id);
     localStorage.setItem(STORAGE_KEYS.USERNAME, userData.name || "");
     localStorage.setItem(STORAGE_KEYS.ROLE, userData.role || "user");
+
+    setActiveChatTarget(null);
+    setToken(newToken);
+    setUser(userData);
     fetchUnreadCount(userData._id);
   };
 
   const startChatWith = (targetUserId, targetUserName) => {
     if (!targetUserId) return;
-    localStorage.setItem(STORAGE_KEYS.CHAT_USER_ID, targetUserId);
-    localStorage.setItem(STORAGE_KEYS.CHAT_USERNAME, targetUserName || "User");
+    sessionStorage.setItem(STORAGE_KEYS.CHAT_USER_ID, targetUserId);
+    sessionStorage.setItem(STORAGE_KEYS.CHAT_USERNAME, targetUserName || "User");
     setActiveChatTarget({ id: targetUserId, name: targetUserName || "User" });
   };
 
   const clearActiveChatTarget = () => {
-    localStorage.removeItem(STORAGE_KEYS.CHAT_USER_ID);
-    localStorage.removeItem(STORAGE_KEYS.CHAT_USERNAME);
+    sessionStorage.removeItem(STORAGE_KEYS.CHAT_USER_ID);
+    sessionStorage.removeItem(STORAGE_KEYS.CHAT_USERNAME);
     setActiveChatTarget(null);
   };
 
@@ -183,6 +239,8 @@ export function AuthProvider({ children }) {
         user,
         isAuthenticated: !!(token && user?._id),
         unreadCount,
+        onlineUsers,
+        socketConnected,
         login,
         logout,
         refreshProfile,
